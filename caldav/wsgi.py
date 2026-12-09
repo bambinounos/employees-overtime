@@ -96,4 +96,57 @@ def with_moz_alarm_conflict_merge(app):
     return wrapper
 
 
-application = with_script_name(with_moz_alarm_conflict_merge(Application(configuration)), CALDAV_SCRIPT_NAME)
+def with_db_connection_lifecycle(app):
+    """Ensure Django DB connections are cleaned up before and after each WSGI request.
+
+    Radicale's WSGI Application does not emit Django's request_started /
+    request_finished signals, so without this middleware Gunicorn workers hold
+    onto closed/expired PostgreSQL sockets and fail with InterfaceError:
+    connection already closed.
+    """
+    import django.db as _django_db
+
+    def _cleanup_connections():
+        for conn in _django_db.connections.all(initialized_only=True):
+            raw_conn = getattr(conn, 'connection', None)
+            if raw_conn is not None and getattr(raw_conn, 'closed', 0):
+                conn.connection = None
+        _django_db.close_old_connections()
+
+    class _ClosingIterator:
+        def __init__(self, iterable):
+            self._iterable = iterable
+
+        def __iter__(self):
+            try:
+                for chunk in self._iterable:
+                    yield chunk
+            finally:
+                self.close()
+
+        def close(self):
+            try:
+                if hasattr(self._iterable, 'close'):
+                    self._iterable.close()
+            finally:
+                _cleanup_connections()
+
+    def wrapper(environ, start_response):
+        _cleanup_connections()
+        try:
+            result = app(environ, start_response)
+        except Exception:
+            _cleanup_connections()
+            raise
+        if isinstance(result, (list, tuple)):
+            _cleanup_connections()
+            return result
+        return _ClosingIterator(result)
+
+    return wrapper
+
+
+application = with_script_name(
+    with_db_connection_lifecycle(with_moz_alarm_conflict_merge(Application(configuration))),
+    CALDAV_SCRIPT_NAME,
+)

@@ -480,5 +480,50 @@ class OptimizeCalDAVTest(TestCase):
         self.assertEqual(ev.title, 'Puja Actualizada por Ushay')
         self.assertIn('X-MOZ-LASTACK:20261030T155500Z', ev.raw_ical)
 
+    def test_wsgi_recovers_from_closed_psycopg_connection(self):
+        """Regression test: Gunicorn workers running Radicale WSGI do not fire
+        Django's request_started/request_finished signals. If a driver socket
+        is marked closed (.closed = 1), with_db_connection_lifecycle must reset
+        it before handling the request instead of raising InterfaceError (HTTP 500)."""
+        from unittest.mock import patch
+        from caldav.wsgi import with_db_connection_lifecycle
+
+        calls = []
+
+        def dummy_app(environ, start_response):
+            calls.append('app')
+            start_response('200 OK', [])
+            return [b'ok']
+
+        fake_conn = Mock()
+        fake_conn.connection = Mock(closed=1)
+        wrapped = with_db_connection_lifecycle(dummy_app)
+
+        with patch('django.db.connections.all', return_value=[fake_conn]), \
+             patch('django.db.close_old_connections') as mock_close_old:
+            res = wrapped({'REQUEST_METHOD': 'PROPFIND'}, lambda *a: None)
+
+        self.assertEqual(res, [b'ok'])
+        self.assertEqual(calls, ['app'])
+        self.assertIsNone(fake_conn.connection)
+        self.assertGreaterEqual(mock_close_old.call_count, 2)
+
+    def test_parse_ical_truncates_overlong_summary_to_255(self):
+        from caldav.storage import parse_ical_event
+        long_summary = "S" * 320
+        raw = (
+            "BEGIN:VCALENDAR\r\n"
+            "VERSION:2.0\r\n"
+            "BEGIN:VEVENT\r\n"
+            "UID:long-summary-test\r\n"
+            f"SUMMARY:{long_summary}\r\n"
+            "DTSTART:20261104T150000Z\r\n"
+            "DTEND:20261104T153000Z\r\n"
+            "END:VEVENT\r\n"
+            "END:VCALENDAR\r\n"
+        )
+        data = parse_ical_event(raw)
+        self.assertEqual(len(data['title']), 255)
+
 
 

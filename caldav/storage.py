@@ -83,7 +83,7 @@ def parse_ical_event(ical_text):
     uid = getattr(comp, 'uid', None)
     uid = uid.value if uid else None
 
-    title = comp.summary.value if hasattr(comp, 'summary') else ''
+    title = str(comp.summary.value)[:255] if hasattr(comp, 'summary') else ''
     if hasattr(comp, 'dtstart'):
         start_date = comp.dtstart.value
     elif hasattr(comp, 'due'):

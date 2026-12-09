@@ -110,7 +110,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "es"
 
-TIME_ZONE = "America/Mexico_City"
+TIME_ZONE = "America/Guayaquil"
 
 USE_I18N = True
 

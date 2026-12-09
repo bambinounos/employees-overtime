@@ -24,7 +24,7 @@ class modPayrollConnect extends DolibarrModules
         $this->description = "Syncs Sales, Invoice, Credit Note and Product data to Django Payroll System via webhooks.";
         $this->descriptionlong = "Payroll Connect sends real-time webhook notifications to your Django-based payroll system when invoices are validated, proposals are confirmed, credit notes are issued, and products are created. Includes HMAC-SHA256 authentication and a retry queue for reliability.";
 
-        $this->version = '1.6.3';
+        $this->version = '1.6.4';
         $this->const_name = 'MAIN_MODULE_' . strtoupper($this->name);
         $this->picto = 'fontawesome_chart-line_fas_#2c3e50';
 
@@ -88,13 +88,13 @@ class modPayrollConnect extends DolibarrModules
                 'jobtype' => 'method',
                 'class' => '/payrollconnect/lib/payroll_connect.lib.php',
                 'objectname' => 'PayrollConnectHelper',
-                'method' => 'processRetryQueue',
+                'method' => 'cronProcessRetryQueue',
                 'parameters' => '',
                 'comment' => 'Process pending webhook retries (exponential backoff)',
                 'frequency' => 15,
                 'unitfrequency' => 60,  // seconds -> every 15 minutes
                 'status' => 1,
-                'test' => '$conf->payroll_connect->enabled',
+                'test' => '$conf->payrollconnect->enabled',
             ),
         );
     }

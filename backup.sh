@@ -26,8 +26,9 @@
 # Nombre de la base de datos
 DB_NAME="salary_management"
 
-# Usuario de la base de datos
+# Usuario y host de la base de datos (usa TCP localhost para autenticar vía ~/.pgpass)
 DB_USER="salary_manager"
+DB_HOST="${DB_HOST:-localhost}"
 
 # Directorio donde se guardarán las copias de seguridad
 BACKUP_DIR="backups"
@@ -47,9 +48,10 @@ DB_DUMP_FILE="${BACKUP_DIR}/db_dump.sql"
 # Días a retener las copias de seguridad
 RETENTION_DAYS=7
 
-# Archivos de configuración a incluir en el backup
-CONFIG_FILES=(
+# Archivos de configuración candidatos a incluir en el backup (solo si existen)
+CANDIDATE_CONFIG_FILES=(
     "salary_management/settings.py"
+    "salary_management/local_settings.py"
     "wsgidav.conf"
 )
 
@@ -57,16 +59,12 @@ CONFIG_FILES=(
 
 echo "--- Iniciando el proceso de copia de seguridad (${DATE_FORMAT}) ---"
 
-# 1. Verificar que el directorio de backups existe
-if [ ! -d "$BACKUP_DIR" ]; then
-    echo "Error: El directorio de backups '$BACKUP_DIR' no existe."
-    echo "Por favor, cree el directorio e intente de nuevo."
-    exit 1
-fi
+# 1. Asegurar que el directorio de backups existe
+mkdir -p "$BACKUP_DIR"
 
 # 2. Crear el volcado de la base de datos
 echo "1. Creando volcado de la base de datos '${DB_NAME}'..."
-pg_dump -U "${DB_USER}" -d "${DB_NAME}" -F c -b -v -f "${DB_DUMP_FILE}"
+pg_dump -h "${DB_HOST}" -U "${DB_USER}" -d "${DB_NAME}" -F c -b -v -f "${DB_DUMP_FILE}"
 
 # Verificar si pg_dump tuvo éxito
 if [ $? -ne 0 ]; then
@@ -76,7 +74,14 @@ if [ $? -ne 0 ]; then
 fi
 echo "Volcado de la base de datos creado exitosamente en '${DB_DUMP_FILE}'."
 
-# 3. Comprimir los archivos en un solo paquete
+# 3. Filtrar archivos de configuración existentes y comprimir
+CONFIG_FILES=()
+for cfg in "${CANDIDATE_CONFIG_FILES[@]}"; do
+    if [ -f "$cfg" ]; then
+        CONFIG_FILES+=("$cfg")
+    fi
+done
+
 echo "2. Comprimiendo el volcado de la base de datos y los archivos de configuración..."
 tar -czf "${BACKUP_PATH}" "${DB_DUMP_FILE}" "${CONFIG_FILES[@]}"
 

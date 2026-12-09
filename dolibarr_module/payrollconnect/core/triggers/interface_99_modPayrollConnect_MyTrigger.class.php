@@ -18,7 +18,7 @@ class InterfaceMyTrigger extends DolibarrTriggers
         $this->name = 'PayrollConnect';
         $this->family = "payroll_connect";
         $this->description = "Triggers for Payroll Connect integration: syncs invoices, proposals and product creations to Django payroll system.";
-        $this->version = '1.6.3';
+        $this->version = '1.6.4';
         $this->picto = 'fontawesome_chart-line_fas_#2c3e50';
     }
 
@@ -69,6 +69,7 @@ class InterfaceMyTrigger extends DolibarrTriggers
                 $source_invoice_id = $object->fk_facture_source;
             }
 
+            $valid_ts = !empty($object->date_validation) ? $object->date_validation : dol_now();
             $data = array(
                 'trigger_code' => 'BILL_VALIDATE',
                 'object' => array(
@@ -80,7 +81,7 @@ class InterfaceMyTrigger extends DolibarrTriggers
                     'fk_propal' => $propal_id,
                     'fk_commande' => $order_id,
                     'fk_facture_source' => $source_invoice_id,
-                    'date_validation' => dol_print_date($object->date_validation, 'dayrfc'),
+                    'date_validation' => dol_print_date($valid_ts, 'dayrfc'),
                 )
             );
             return $this->send($data);
@@ -88,6 +89,7 @@ class InterfaceMyTrigger extends DolibarrTriggers
 
         // 2. PROPAL_VALIDATE (Proposal/Proforma validated)
         elseif ($action == 'PROPAL_VALIDATE') {
+            $valid_ts = !empty($object->date_validation) ? $object->date_validation : dol_now();
             $data = array(
                 'trigger_code' => 'PROPAL_VALIDATE',
                 'object' => array(
@@ -95,7 +97,7 @@ class InterfaceMyTrigger extends DolibarrTriggers
                     'ref' => $object->ref,
                     'total_ht' => $object->total_ht,
                     'fk_user_author' => $object->user_author_id,
-                    'date_validation' => dol_print_date($object->date_validation, 'dayrfc'),
+                    'date_validation' => dol_print_date($valid_ts, 'dayrfc'),
                 )
             );
             return $this->send($data);
@@ -110,6 +112,7 @@ class InterfaceMyTrigger extends DolibarrTriggers
                 $propal_id = reset($object->linkedObjectsIds['propal']);
             }
 
+            $valid_ts = !empty($object->date_validation) ? $object->date_validation : dol_now();
             $data = array(
                 'trigger_code' => 'ORDER_VALIDATE',
                 'object' => array(
@@ -118,7 +121,7 @@ class InterfaceMyTrigger extends DolibarrTriggers
                     'total_ht' => $object->total_ht,
                     'fk_user_author' => $object->user_author_id,
                     'fk_propal' => $propal_id,
-                    'date_validation' => dol_print_date($object->date_validation, 'dayrfc'),
+                    'date_validation' => dol_print_date($valid_ts, 'dayrfc'),
                 )
             );
             return $this->send($data);

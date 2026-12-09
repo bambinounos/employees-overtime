@@ -40,6 +40,29 @@ function payrollconnect_admin_prepare_head()
  */
 class PayrollConnectHelper
 {
+    public $db;
+    public $output = '';
+    public $error = '';
+
+    public function __construct($db = null)
+    {
+        $this->db = $db;
+    }
+
+    /**
+     * Dolibarr Cronjob entrypoint (jobtype = 'method').
+     * Returns 0 on success (Dolibarr convention: 0 = OK, != 0 = KO).
+     *
+     * @return int 0 on success
+     */
+    public function cronProcessRetryQueue()
+    {
+        global $db;
+        $target_db = !empty($this->db) ? $this->db : $db;
+        $processed = self::processRetryQueue($target_db);
+        $this->output = "PayrollConnect: processed " . (int) $processed . " queued webhook(s).";
+        return 0;
+    }
     /**
      * Sends a payload to the Django Webhook with HMAC-SHA256 authentication.
      *
@@ -144,9 +167,12 @@ class PayrollConnectHelper
      * @param DoliDB $db Database handler
      * @return int Number of successfully processed items
      */
-    public static function processRetryQueue($db)
+    public static function processRetryQueue($db = null)
     {
         global $conf;
+        if ($db === null) {
+            $db = $GLOBALS['db'];
+        }
 
         $webhook_url = getDolGlobalString('PAYROLL_CONNECT_WEBHOOK_URL');
         $api_secret = getDolGlobalString('PAYROLL_CONNECT_API_SECRET');
