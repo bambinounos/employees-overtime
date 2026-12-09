@@ -8,7 +8,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # Set up Django before Radicale loads plugins
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "salary_management.settings")
 import django
-django.setup()
+from django.apps import apps
+if not apps.ready:
+    django.setup()
 
 from django.conf import settings
 from radicale import config
@@ -107,11 +109,15 @@ def with_db_connection_lifecycle(app):
     import django.db as _django_db
 
     def _cleanup_connections():
+        any_atomic = False
         for conn in _django_db.connections.all(initialized_only=True):
             raw_conn = getattr(conn, 'connection', None)
             if raw_conn is not None and getattr(raw_conn, 'closed', 0):
                 conn.connection = None
-        _django_db.close_old_connections()
+            if getattr(conn, 'in_atomic_block', False) is True:
+                any_atomic = True
+        if not any_atomic:
+            _django_db.close_old_connections()
 
     class _ClosingIterator:
         def __init__(self, iterable):
